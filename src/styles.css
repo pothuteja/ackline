@@ -1,1 +1,62 @@
-/* You can add global styles to this file, and also import other style files */
+:root {
+  /* Surfaces */
+  --bg-canvas: #F8F9FA;
+  --bg-surface: #FFFFFF;
+  --bg-hover: #F3F4F6;
+  --bg-subtle: #F1F5F9;
+
+  /* Borders */
+  --border-hairline: #E2E5E9;
+  --border-strong: #CBD5E1;
+
+  /* Text */
+  --text-primary: #111827;
+  --text-secondary: #5C6470;
+  --text-muted: #86909C;
+
+  /* Brand Accent */
+  --accent-primary: #1D4ED8;
+  --accent-hover: #1E40AF;
+  --accent-soft: #EFF6FF;
+
+  /* Operational Status Colors (strictly for meaning) */
+  --status-critical: #B91C1C;
+  --status-critical-bg: #FEF2F2;
+  --status-warning: #B45309;
+  --status-warning-bg: #FFFBEB;
+  --status-success: #15803D;
+  --status-success-bg: #F0FDF4;
+  --status-neutral: #475569;
+  --status-neutral-bg: #F1F5F9;
+
+  /* Typography */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  /* Radii */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Keeps ticking SLA timers and IDs aligned vertically without jitter */
+.mono-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
