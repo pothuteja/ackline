@@ -99,7 +99,8 @@
           </thead>
           <tbody>
             @for (incident of filteredIncidents(); track incident.id) {
-              <tr>
+              <!-- UPDATED: Row is now clickable to open the detail drawer -->
+              <tr class="clickable-row" (click)="openIncident(incident)">
                 <td class="key-cell mono-tabular">{{ incident.incident_key }}</td>
                 <td class="title-cell">
                   <div class="inc-title">{{ incident.title }}</div>
@@ -137,5 +138,16 @@
     [policies]="policies()"
     (close)="createModalOpen.set(false)"
     (created)="onIncidentCreated($event)"
+  />
+}
+
+<!-- ADDED: Slide-over drawer for the selected incident -->
+@if (selectedIncident(); as current) {
+  <app-incident-detail-drawer
+    [incident]="current"
+    [teamMembers]="teamMembers()"
+    (close)="selectedIncident.set(null)"
+    (updated)="onIncidentUpdated($event)"
+    (deleted)="onIncidentDeleted($event)"
   />
 }

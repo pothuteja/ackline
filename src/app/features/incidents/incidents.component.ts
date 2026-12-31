@@ -1,29 +1,36 @@
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
+import { RealtimeChannel } from '@supabase/supabase-js';
+import { SupabaseService } from '../../core/supabase/supabase.service';
 import {
   Incident,
   IncidentSeverity,
   IncidentStatus,
   SlaPolicy,
+  UserProfile,
 } from '../../shared/models/ackline.models';
 import { IconComponent } from '../../shared/ui/icon.component';
 import { CreateIncidentModalComponent } from './create-incident-modal.component';
+import { IncidentDetailDrawerComponent } from './incident-detail-drawer.component';
 import { IncidentService } from './incident.service';
 
 @Component({
   selector: 'app-incidents',
-  imports: [IconComponent, CreateIncidentModalComponent],
+  imports: [IconComponent, CreateIncidentModalComponent, IncidentDetailDrawerComponent],
   templateUrl: './incidents.component.html',
   styleUrl: './incidents.component.css',
 })
 export class IncidentsComponent implements OnInit {
   private readonly incidentService = inject(IncidentService);
+  private readonly supabase = inject(SupabaseService).client;
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly incidents = signal<Incident[]>([]);
   readonly policies = signal<SlaPolicy[]>([]);
+  readonly teamMembers = signal<UserProfile[]>([]);
+  readonly selectedIncident = signal<Incident | null>(null);
   readonly loading = signal(true);
   readonly errorMessage = signal<string | null>(null);
   readonly createModalOpen = signal(false);
@@ -80,9 +87,16 @@ export class IncidentsComponent implements OnInit {
     });
   });
 
+  private realtimeChannel: RealtimeChannel | null = null;
+
   constructor() {
     const timer = setInterval(() => this.nowMs.set(Date.now()), 1000);
-    this.destroyRef.onDestroy(() => clearInterval(timer));
+    this.destroyRef.onDestroy(() => {
+      clearInterval(timer);
+      if (this.realtimeChannel) {
+        void this.supabase.removeChannel(this.realtimeChannel);
+      }
+    });
   }
 
   async ngOnInit(): Promise<void> {
@@ -100,15 +114,17 @@ export class IncidentsComponent implements OnInit {
     }
 
     await this.loadData();
+    this.subscribeToIncidents();
   }
 
   async loadData(): Promise<void> {
     this.loading.set(true);
     this.errorMessage.set(null);
 
-    const [incidentsRes, policiesRes] = await Promise.all([
+    const [incidentsRes, policiesRes, membersRes] = await Promise.all([
       this.incidentService.getIncidents(),
       this.incidentService.getSlaPolicies(),
+      this.incidentService.getTeamMembers(),
     ]);
 
     if (incidentsRes.error) {
@@ -119,6 +135,10 @@ export class IncidentsComponent implements OnInit {
 
     if (!policiesRes.error) {
       this.policies.set(policiesRes.data);
+    }
+
+    if (!membersRes.error) {
+      this.teamMembers.set(membersRes.data);
     }
 
     this.loading.set(false);
@@ -149,9 +169,27 @@ export class IncidentsComponent implements OnInit {
     this.syncUrlParams();
   }
 
+  openIncident(incident: Incident): void {
+    this.selectedIncident.set(incident);
+  }
+
   onIncidentCreated(incident: Incident): void {
-    this.incidents.update((list) => [incident, ...list]);
+    this.upsertIncident(incident);
     this.createModalOpen.set(false);
+  }
+
+  onIncidentUpdated(incident: Incident): void {
+    this.upsertIncident(incident);
+    if (this.selectedIncident()?.id === incident.id) {
+      this.selectedIncident.set(incident);
+    }
+  }
+
+  onIncidentDeleted(incidentId: string): void {
+    this.incidents.update((list) => list.filter((i) => i.id !== incidentId));
+    if (this.selectedIncident()?.id === incidentId) {
+      this.selectedIncident.set(null);
+    }
   }
 
   getSlaState(incident: Incident): 'met' | 'breached' | 'warning' | 'ok' {
@@ -185,6 +223,46 @@ export class IncidentsComponent implements OnInit {
         : `${minutes}m ${String(seconds).padStart(2, '0')}s`;
 
     return diffMs < 0 ? `-${formatted}` : formatted;
+  }
+
+  private upsertIncident(incident: Incident): void {
+    this.incidents.update((list) => {
+      const exists = list.some((i) => i.id === incident.id);
+      if (exists) {
+        return list.map((i) => (i.id === incident.id ? incident : i));
+      }
+      return [incident, ...list];
+    });
+  }
+
+  private subscribeToIncidents(): void {
+    this.realtimeChannel = this.supabase
+      .channel('incidents-live')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'incidents' },
+        (payload) => {
+          if (payload.eventType === 'DELETE') {
+            const deletedId = (payload.old as { id?: string })?.id;
+            if (deletedId) {
+              this.onIncidentDeleted(deletedId);
+            }
+            return;
+          }
+
+          const changedId = (payload.new as { id?: string })?.id;
+          if (!changedId) {
+            return;
+          }
+
+          void this.incidentService.getIncidentById(changedId).then(({ data }) => {
+            if (data) {
+              this.onIncidentUpdated(data);
+            }
+          });
+        }
+      )
+      .subscribe();
   }
 
   private syncUrlParams(): void {
