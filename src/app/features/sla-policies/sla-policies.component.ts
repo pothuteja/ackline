@@ -176,8 +176,8 @@ interface EditablePolicy extends SlaPolicy {
         @if (auth.isAdmin()) {
           Changes to resolution targets apply immediately to all newly created incidents.
         } @else {
-          Read-only view. Only workspace admins can modify SLA thresholds (enforced by PostgreSQL RLS).
-        }
+  Read-only view. Contact a workspace administrator to update SLA thresholds.
+}
       </div>
 
       @if (errorMessage(); as error) {
