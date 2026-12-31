@@ -1,0 +1,141 @@
+<div class="board">
+  <!-- KPI Summary Bar -->
+  <section class="kpi-grid" aria-label="Incident metrics">
+    <div class="kpi-card">
+      <span class="kpi-label">Open Incidents</span>
+      <span class="kpi-value mono-tabular">{{ openCount() }}</span>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">Active P1 Critical</span>
+      <span class="kpi-value mono-tabular" [class.text-critical]="p1OpenCount() > 0">
+        {{ p1OpenCount() }}
+      </span>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">SLA Breached</span>
+      <span class="kpi-value mono-tabular" [class.text-critical]="breachedCount() > 0">
+        {{ breachedCount() }}
+      </span>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">Resolved</span>
+      <span class="kpi-value mono-tabular text-success">{{ resolvedCount() }}</span>
+    </div>
+  </section>
+
+  <!-- Toolbar: Filters + Report Incident Button -->
+  <section class="toolbar">
+    <div class="filters">
+      <input
+        type="search"
+        class="search-input"
+        placeholder="Search by key, title, or service..."
+        [value]="searchQuery()"
+        (input)="onSearchInput($event)"
+        aria-label="Search incidents"
+      />
+
+      <select
+        class="filter-select"
+        [value]="statusFilter()"
+        (change)="onStatusChange($event)"
+        aria-label="Filter by status"
+      >
+        <option value="all">All statuses</option>
+        <option value="triage">Triage</option>
+        <option value="investigating">Investigating</option>
+        <option value="fixing">Fixing</option>
+        <option value="resolved">Resolved</option>
+      </select>
+
+      <select
+        class="filter-select"
+        [value]="severityFilter()"
+        (change)="onSeverityChange($event)"
+        aria-label="Filter by severity"
+      >
+        <option value="all">All severities</option>
+        <option value="p1">P1 — Critical</option>
+        <option value="p2">P2 — High</option>
+        <option value="p3">P3 — Normal</option>
+      </select>
+
+      @if (searchQuery() || statusFilter() !== 'all' || severityFilter() !== 'all') {
+        <button type="button" class="clear-btn" (click)="clearFilters()">Reset</button>
+      }
+    </div>
+
+    <button type="button" class="primary-btn" (click)="createModalOpen.set(true)">
+      <app-icon name="plus" [size]="15" />
+      <span>Report incident</span>
+    </button>
+  </section>
+
+  @if (errorMessage(); as error) {
+    <div class="alert-error" role="alert">{{ error }}</div>
+  }
+
+  <!-- Incident Table -->
+  <section class="table-panel">
+    @if (loading()) {
+      <div class="empty-state">Loading incidents...</div>
+    } @else if (filteredIncidents().length === 0) {
+      <div class="empty-state">
+        No incidents match your current filters.
+      </div>
+    } @else {
+      <div class="table-scroll">
+        <table class="incident-table">
+          <thead>
+            <tr>
+              <th>Key</th>
+              <th>Incident</th>
+              <th>Service</th>
+              <th>Severity</th>
+              <th>Status</th>
+              <th>Assignee</th>
+              <th class="align-right">SLA</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (incident of filteredIncidents(); track incident.id) {
+              <tr>
+                <td class="key-cell mono-tabular">{{ incident.incident_key }}</td>
+                <td class="title-cell">
+                  <div class="inc-title">{{ incident.title }}</div>
+                </td>
+                <td class="service-cell mono-tabular">{{ incident.service_name }}</td>
+                <td>
+                  <span class="sev-badge mono-tabular" [attr.data-sev]="incident.severity">
+                    {{ incident.severity.toUpperCase() }}
+                  </span>
+                </td>
+                <td>
+                  <span class="status-pill" [attr.data-status]="incident.status">
+                    {{ incident.status }}
+                  </span>
+                </td>
+                <td class="assignee-cell">
+                  {{ incident.assignee?.full_name ?? 'Unassigned' }}
+                </td>
+                <td class="align-right">
+                  <span class="sla-timer mono-tabular" [attr.data-sla]="getSlaState(incident)">
+                    {{ formatSlaCountdown(incident) }}
+                  </span>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+</div>
+
+@if (createModalOpen()) {
+  <app-create-incident-modal
+    [policies]="policies()"
+    (close)="createModalOpen.set(false)"
+    (created)="onIncidentCreated($event)"
+  />
+}
