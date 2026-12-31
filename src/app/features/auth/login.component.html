@@ -1,0 +1,106 @@
+<main class="auth-page">
+  <section class="auth-card" aria-label="Ackline authentication">
+    <div class="auth-brand">
+      <app-brand-mark [size]="24" />
+      <p class="auth-subtitle">Incident response &amp; SLA tracking workspace</p>
+    </div>
+
+    <div class="auth-tabs" role="tablist" aria-label="Authentication mode">
+      <button
+        type="button"
+        role="tab"
+        class="tab-btn"
+        [class.active]="mode() === 'signin'"
+        [attr.aria-selected]="mode() === 'signin'"
+        (click)="setMode('signin')"
+      >
+        Sign in
+      </button>
+      <button
+        type="button"
+        role="tab"
+        class="tab-btn"
+        [class.active]="mode() === 'signup'"
+        [attr.aria-selected]="mode() === 'signup'"
+        (click)="setMode('signup')"
+      >
+        Create account
+      </button>
+    </div>
+
+    @if (errorMessage(); as error) {
+      <div class="alert alert-error" role="alert">{{ error }}</div>
+    }
+
+    @if (infoMessage(); as info) {
+      <div class="alert alert-info" role="status">{{ info }}</div>
+    }
+
+    <form class="auth-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      @if (mode() === 'signup') {
+        <div class="field">
+          <label for="full-name">Full name</label>
+          <input
+            id="full-name"
+            type="text"
+            formControlName="fullName"
+            placeholder="Enter your name"
+            autocomplete="name"
+            [attr.aria-invalid]="form.controls.fullName.touched && form.controls.fullName.invalid"
+          />
+          @if (form.controls.fullName.touched && form.controls.fullName.invalid) {
+            <span class="field-error">Enter your full name (at least 2 characters).</span>
+          }
+        </div>
+      }
+
+      <div class="field">
+        <label for="email">Work email</label>
+        <input
+          id="email"
+          type="email"
+          formControlName="email"
+          placeholder="Enter your email"
+          autocomplete="email"
+          [attr.aria-invalid]="form.controls.email.touched && form.controls.email.invalid"
+        />
+        @if (form.controls.email.touched && form.controls.email.invalid) {
+          <span class="field-error">Enter a valid email address.</span>
+        }
+      </div>
+
+      <div class="field">
+        <label for="password">Password</label>
+        <input
+          id="password"
+          type="password"
+          formControlName="password"
+          placeholder="Enter your password"
+          [attr.autocomplete]="mode() === 'signin' ? 'current-password' : 'new-password'"
+          [attr.aria-invalid]="form.controls.password.touched && form.controls.password.invalid"
+        />
+        @if (form.controls.password.touched && form.controls.password.invalid) {
+          <span class="field-error">
+            @if (mode() === 'signup') {
+              Password must be at least 8 characters, start with a capital letter, and include a number and a special character.
+            } @else {
+              Enter your password.
+            }
+          </span>
+        }
+      </div>
+
+      <button type="submit" class="submit-btn" [disabled]="submitting()">
+        @if (submitting()) {
+          {{ mode() === 'signin' ? 'Signing in...' : 'Creating account...' }}
+        } @else {
+          {{ mode() === 'signin' ? 'Sign in' : 'Create account' }}
+        }
+      </button>
+    </form>
+
+    <p class="auth-footnote">
+      New accounts start with the <strong>Reporter</strong> role. Role changes are managed via database policy.
+    </p>
+  </section>
+</main>
